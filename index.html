@@ -304,11 +304,10 @@ body[data-view=dash] [data-v=dash],body[data-view=verify] [data-v=verify],body[d
 
 <div data-v="verify" class="auth"><div class="ab">
 <a href="#/" class="logo"><img class="lg" alt="DammySocials" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></a>
-<h2>Verify your phone</h2><p class="sub">Add your phone number to secure your account and your withdrawals.</p>
+<h2>Add your phone number</h2><p class="sub">We'll keep it on your account for security and account recovery.</p>
 <div class="msg" id="ph-m"></div>
-<div id="ph-s1"><div class="fd"><label class="fl" for="ph-n">Phone number</label><div class="in"><input id="ph-n" type="tel" inputmode="tel" placeholder="0801 234 5678" autocomplete="tel"></div></div><button class="sb" id="ph-send" type="button">Send code</button></div>
-<div id="ph-s2" hidden><p class="sub" style="margin-top:0">Enter the 6-digit code we sent to <b id="ph-to"></b></p><div class="fd"><label class="fl" for="ph-c">Verification code</label><div class="in"><input id="ph-c" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div></div><button class="sb" id="ph-ok" type="button">Verify</button><p class="alt"><a href="#" id="ph-ch">Change number</a></p></div>
-<div id="rc"></div>
+<div class="fd"><label class="fl" for="ph-n">Phone number</label><div class="in"><input id="ph-n" type="tel" inputmode="tel" placeholder="0801 234 5678" autocomplete="tel"></div></div>
+<button class="sb" id="ph-send" type="button">Save and continue</button>
 <p class="alt"><a href="#" class="so2">Sign out</a></p>
 </div></div>
 <div data-v="setpin" class="auth"><div class="ab">
@@ -438,7 +437,7 @@ window.__LD=D;set();new MutationObserver(set).observe(r,{attributes:true,attribu
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAnalytics} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js";
-import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,sendPasswordResetEmail,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut,RecaptchaVerifier,linkWithPhoneNumber} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,sendPasswordResetEmail,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,where,getCountFromServer,serverTimestamp,addDoc,updateDoc,runTransaction,writeBatch} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDDutrOemL5dqk4hIdQ1K2QmhiBhtegv8k",authDomain:"trustsocials-8fc8b.firebaseapp.com",projectId:"trustsocials-8fc8b",storageBucket:"trustsocials-8fc8b.firebasestorage.app",messagingSenderId:"675550258010",appId:"1:675550258010:web:ec6444eb22b04a92fd0963",measurementId:"G-KDVYRV55JD"});
 try{getAnalytics(app)}catch(e){}
@@ -819,35 +818,21 @@ function startPages(u){
  getDoc(doc(db,"settings","referral")).then(s=>{if(s.exists()){const d=s.data();RCFG={size:Number(d.groupSize)||3,reward:Number(d.groupReward)||1000,pct:Number(d.commissionPercent)||3};renderRef()}}).catch(()=>{});
 }
 /* ===== phone, PIN, invest, card ===== */
-const needGate=()=>!user?"":(!user.phoneNumber?"verify":(MEREADY&&!ME.pinSet?"setpin":""));
+const needGate=()=>!user||!MEREADY?"":(!ME.phone?"verify":(!ME.pinSet?"setpin":""));
 async function pinHash(pin,uid){
  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
  const b=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode("dammy:"+uid),iterations:100000,hash:"SHA-256"},k,256);
  return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 }
 const pm=(id,t,ok)=>{const m=$("#"+id);m.textContent=t;m.className="msg "+(ok?"ok":"er")};
-const PHE={"auth/invalid-phone-number":"That phone number doesn't look right.","auth/too-many-requests":"Too many attempts. Please try again later.","auth/credential-already-in-use":"That number is already linked to another account.","auth/invalid-verification-code":"Wrong code. Please check and try again.","auth/code-expired":"That code has expired. Request a new one.","auth/operation-not-allowed":"Phone verification isn't enabled yet.","auth/billing-not-enabled":"SMS sending isn't enabled yet for this project.","auth/captcha-check-failed":"Security check failed. Refresh and try again.","auth/provider-already-linked":"A phone number is already linked to this account."};
-const phe=e=>PHE[e.code]||"Could not verify. Please try again.";
-let rv,conf;
 function normPhone(v){v=String(v).replace(/[\s\-()]/g,"");if(/^\+\d{10,15}$/.test(v))return v;if(/^0\d{10}$/.test(v))return"+234"+v.slice(1);if(/^234\d{10}$/.test(v))return"+"+v;return""}
 $("#ph-send").onclick=async e=>{
  const p=normPhone($("#ph-n").value);if(!p)return pm("ph-m","Enter a valid phone number, for example 0801 234 5678.");
  const b=e.currentTarget;b.disabled=true;
- try{
-  if(!rv)rv=new RecaptchaVerifier(auth,"rc",{size:"invisible"});
-  conf=await linkWithPhoneNumber(auth.currentUser,p,rv);
-  $("#ph-s1").hidden=true;$("#ph-s2").hidden=false;$("#ph-to").textContent=p;pm("ph-m","Code sent.",1);
- }catch(x){pm("ph-m",phe(x));try{if(rv)rv.clear()}catch(y){}rv=null}
+ try{await updateDoc(doc(db,"users",user.uid),{phone:p});pm("ph-m","Saved ✓",1);setTimeout(()=>location.hash="#/setpin",400)}
+ catch(x){console.error(x);pm("ph-m","Could not save your number. Please try again.")}
  b.disabled=false;
 };
-$("#ph-ok").onclick=async e=>{
- const c=$("#ph-c").value.trim();if(!/^\d{6}$/.test(c))return pm("ph-m","Enter the 6-digit code.");
- const b=e.currentTarget;b.disabled=true;
- try{await conf.confirm(c);await auth.currentUser.getIdToken(true);pm("ph-m","Phone verified ✓",1);setTimeout(()=>{location.hash="#/setpin";route()},500)}
- catch(x){pm("ph-m",phe(x))}
- b.disabled=false;
-};
-$("#ph-ch").onclick=e=>{e.preventDefault();$("#ph-s2").hidden=true;$("#ph-s1").hidden=false;pm("ph-m","");$("#ph-m").className="msg"};
 $$(".so2").forEach(a=>a.onclick=e=>{e.preventDefault();signOut(auth)});
 $("#pn-go").onclick=async e=>{
  const a=$("#pn-a").value.trim(),c=$("#pn-b").value.trim();
@@ -857,9 +842,9 @@ $("#pn-go").onclick=async e=>{
  try{
   const h=await pinHash(a,user.uid),bt=writeBatch(db);
   bt.set(doc(db,"users",user.uid,"private","pin"),{hash:h});
-  bt.update(doc(db,"users",user.uid),{pinSet:true,phone:user.phoneNumber});
+  bt.update(doc(db,"users",user.uid),{pinSet:true});
   await bt.commit();pm("pn-m","PIN saved ✓",1);setTimeout(()=>location.hash="#/dashboard",500);
- }catch(x){pm("pn-m",x.code==="permission-denied"?"Could not save. Make sure your phone is verified, then try again.":"Could not save your PIN. Please try again.")}
+ }catch(x){pm("pn-m","Could not save your PIN. Please try again.")}
  b.disabled=false;
 };
 /* invest (information only, no money moves) */
@@ -881,7 +866,7 @@ function renderCard(){
  const b=$("#cd-req");b.disabled=CARDREQ;b.textContent=CARDREQ?"You're on the waiting list ✓":"Join the card waiting list";
 }
 $("#cd-req").onclick=async()=>{
- try{await setDoc(doc(db,"cardRequests",user.uid),{userId:user.uid,name:PROFILE.name||"",email:user.email||"",phone:user.phoneNumber||"",createdAt:serverTimestamp()});toast("You're on the waiting list.")}
+ try{await setDoc(doc(db,"cardRequests",user.uid),{userId:user.uid,name:PROFILE.name||"",email:user.email||"",phone:ME.phone||"",createdAt:serverTimestamp()});toast("You're on the waiting list.")}
  catch(e){toast("Could not save. Please try again.")}
 };
 function startExtra(u){
